@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎲 Master Dice — 주사위 대결</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1 class="logo">🎲 MASTER DICE</h1>
+      <div class="user-area">
+        <div class="tier-badge" id="tierBadge">브론즈 III</div>
+        <div class="coin-box">
+          <span class="coin-icon">🪙</span>
+          <span id="coins">100</span>
+          <span class="coin-label">코인</span>
+        </div>
+        <div class="auth">
+          <button class="auth-btn" id="loginBtn">Google 로그인</button>
+          <div class="profile hidden" id="profile">
+            <img class="avatar" id="avatar" alt="" />
+            <span class="user-name" id="userName"></span>
+            <button class="auth-btn small" id="logoutBtn">로그아웃</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="board">
+      <!-- 딜러 -->
+      <section class="hand dealer" id="dealerHand">
+        <div class="hand-head">
+          <span class="who">🤖 딜러</span>
+          <span class="score" id="dealerScore">–</span>
+        </div>
+        <div class="dice-row" id="dealerDice"></div>
+      </section>
+
+      <div class="vs">VS</div>
+
+      <!-- 플레이어 -->
+      <section class="hand player" id="playerHand">
+        <div class="hand-head">
+          <span class="who">🧑 플레이어</span>
+          <span class="score" id="playerScore">–</span>
+        </div>
+        <div class="dice-row" id="playerDice"></div>
+      </section>
+    </main>
+
+    <div class="status" id="status">첫번째 주사위를 굴려 라운드를 시작하세요.</div>
+
+    <!-- 베팅 패널 -->
+    <div class="bet-panel hidden" id="betPanel">
+      <div class="bet-title">베팅하시겠습니까?</div>
+      <div class="bet-buttons">
+        <button class="bet-btn" data-bet="10">10</button>
+        <button class="bet-btn" data-bet="20">20</button>
+        <button class="bet-btn" data-bet="30">30</button>
+        <button class="bet-btn skip" data-bet="0">베팅 안 함</button>
+      </div>
+    </div>
+
+    <!-- 메인 액션 -->
+    <div class="actions">
+      <button class="primary" id="rollFirstBtn">🎲 첫번째 주사위 굴리기</button>
+      <button class="primary hidden" id="rollRestBtn">🎲 주사위 굴리기</button>
+      <button class="primary hidden" id="nextRoundBtn">▶ 다음 라운드</button>
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <!-- 리더보드 -->
+    <section class="leaderboard">
+      <div class="lb-head">
+        <span>🏆 리더보드</span>
+        <button class="lb-refresh" id="lbRefresh" title="새로고침">⟳</button>
+      </div>
+      <ol class="lb-list" id="lbList"></ol>
+      <div class="lb-note" id="lbNote"></div>
+    </section>
+
+    <details class="rules">
+      <summary>📜 게임 규칙</summary>
+      <ul>
+        <li>딜러와 플레이어가 1:1로 대결합니다. 각자 주사위를 굴려 <b>합산 점수</b>가 큰 쪽이 승리합니다.</li>
+        <li>플레이어가 <b>첫번째 주사위</b>를 굴린 뒤에만 베팅할 수 있습니다. (10 / 20 / 30 코인 또는 베팅 안 함)</li>
+        <li>첫번째와 두번째 주사위 눈이 같으면 <b>+10</b> 보너스 점수 (원래 눈금 기준).</li>
+        <li>조커 주사위(눈금 없음): <b>2배(5%)</b>, <b>3배(1%)</b>. 한 라운드에 한 사람당 한 번만 등장하며, 나오면 주사위를 <b>한 번 더</b> 굴려 <b>바로 뒤 주사위</b>의 눈금을 증폭합니다.</li>
+        <li><b>등급</b>은 보유 코인으로 결정됩니다. 브론즈 → 실버 → 골드 → 플래티넘 → 에메랄드 → 다이아 → 마스터, 각 등급 III→II→I.</li>
+        <li><b>코인 정산</b> — 베팅 안 함: 내 점수만큼 획득 / 승: 점수+베팅 획득 / 무승부: 베팅 유지, 점수 획득 / 패: (베팅 − 점수) 차감.</li>
+      </ul>
+    </details>
+  </div>
+
+  <script src="tiers.js"></script>
+  <script src="backend.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 플레이어 문서: 리더보드는 누구나 읽을 수 있고,
+    // 쓰기는 로그인한 본인 문서만 가능하다.
+    match /players/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.uid == uid
+                   && request.resource.data.coins is number;
+    }
+  }
+}
