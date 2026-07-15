@@ -9,5 +9,14 @@ service cloud.firestore {
                    && request.auth.uid == uid
                    && request.resource.data.coins is number;
     }
+
+    // 챌린지 일일 리더보드: challengeDaily/{날짜}/scores/{uid}
+    // 날짜별 하위 컬렉션이라 매일 자동으로 새 리더보드가 시작된다.
+    match /challengeDaily/{date}/scores/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.uid == uid
+                   && request.resource.data.score is number;
+    }
   }
 }

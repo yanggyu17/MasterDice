@@ -71,13 +71,32 @@ const Backend = {
   save(uid, data) {
     return this._db.collection("players").doc(uid).set(data, { merge: true });
   },
-  // 코인 상위 N명
+  // 코인 상위 N명 (일반 모드 리더보드)
   async top(n) {
     const snap = await this._db
       .collection("players")
       .orderBy("coins", "desc")
       .limit(n)
       .get();
+    return snap.docs.map((d) => Object.assign({ uid: d.id }, d.data()));
+  },
+  // ── 챌린지(일일 리셋) ──
+  // 경로: challengeDaily/{date}/scores/{uid}. 날짜별 하위 컬렉션이라 매일 자동 초기화된다.
+  _dailyCol(date) {
+    return this._db.collection("challengeDaily").doc(date).collection("scores");
+  },
+  // 오늘 내 기록 읽기
+  async loadDaily(uid, date) {
+    const snap = await this._dailyCol(date).doc(uid).get();
+    return snap.exists ? snap.data() : null;
+  },
+  // 오늘 내 기록 저장
+  saveDaily(uid, date, data) {
+    return this._dailyCol(date).doc(uid).set(data, { merge: true });
+  },
+  // 오늘 상위 N명 (챌린지 리더보드)
+  async topDaily(date, n) {
+    const snap = await this._dailyCol(date).orderBy("score", "desc").limit(n).get();
     return snap.docs.map((d) => Object.assign({ uid: d.id }, d.data()));
   },
 };

@@ -12,7 +12,7 @@
       <h1 class="logo">🎲 MASTER DICE</h1>
       <div class="user-area">
         <div class="tier-badge" id="tierBadge">브론즈 III</div>
-        <div class="coin-box">
+        <div class="coin-box" id="coinBox">
           <span class="coin-icon">🪙</span>
           <span id="coins">100</span>
           <span class="coin-label">코인</span>
@@ -27,6 +27,17 @@
         </div>
       </div>
     </header>
+
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="modeNormal" data-mode="normal">🎯 일반 모드</button>
+      <button class="mode-tab" id="modeChallenge" data-mode="challenge">🏁 챌린지 모드</button>
+    </div>
+
+    <div class="challenge-hud hidden" id="challengeHud">
+      <span class="ch-item">라운드 <b id="chRound">1</b><span class="ch-sub">/10</span></span>
+      <span class="ch-item">이번 판 <b id="chScore">100</b><span class="ch-sub">점</span></span>
+      <span class="ch-item">최고 <b id="chBest">–</b></span>
+    </div>
 
     <main class="board">
       <!-- 딜러 -->
@@ -77,6 +88,10 @@
       <div class="lb-head">
         <span>🏆 리더보드</span>
         <button class="lb-refresh" id="lbRefresh" title="새로고침">⟳</button>
+      </div>
+      <div class="lb-tabs">
+        <button class="lb-tab active" data-lb="normal">일반 (코인)</button>
+        <button class="lb-tab" data-lb="challenge">챌린지 (오늘)</button>
       </div>
       <ol class="lb-list" id="lbList"></ol>
       <div class="lb-note" id="lbNote"></div>

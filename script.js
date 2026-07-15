@@ -3,7 +3,23 @@
 /* ===== 상태 ===== */
 const START_COINS = 100;
 const ROLL_MS = 700; // 주사위 구르는 시간
+const CHALLENGE_ROUNDS = 10;
 let coins = START_COINS;
+
+// 모드: "normal"(무한, 지속 코인) | "challenge"(100점 시작, 10라운드 최고점수)
+let mode = "normal";
+let challengeScore = START_COINS;
+let challengeRound = 1;
+let challengeBest = 0; // 오늘의 최고 점수
+let challengeDate = ""; // challengeBest가 속한 날짜(KST)
+let challengeEnded = false;
+let lbView = "normal"; // 리더보드 표시 중인 탭
+
+// 오늘 날짜 키(KST 자정 기준). 챌린지 리더보드는 이 값으로 매일 리셋된다.
+function todayKey() {
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  return kst.toISOString().slice(0, 10); // YYYY-MM-DD (KST)
+}
 
 /** 라운드별 데이터 */
 let round = null;
@@ -25,6 +41,7 @@ const el = {
   log: document.getElementById("log"),
   // 로그인 / 등급 / 리더보드
   tierBadge: document.getElementById("tierBadge"),
+  coinBox: document.getElementById("coinBox"),
   loginBtn: document.getElementById("loginBtn"),
   logoutBtn: document.getElementById("logoutBtn"),
   profile: document.getElementById("profile"),
@@ -33,12 +50,23 @@ const el = {
   lbList: document.getElementById("lbList"),
   lbNote: document.getElementById("lbNote"),
   lbRefresh: document.getElementById("lbRefresh"),
+  // 모드 / 챌린지
+  modeNormal: document.getElementById("modeNormal"),
+  modeChallenge: document.getElementById("modeChallenge"),
+  challengeHud: document.getElementById("challengeHud"),
+  chRound: document.getElementById("chRound"),
+  chScore: document.getElementById("chScore"),
+  chBest: document.getElementById("chBest"),
 };
+
+const modeTabs = [el.modeNormal, el.modeChallenge];
+const lbTabs = Array.from(document.querySelectorAll(".lb-tab"));
 
 // 로그인 사용자 정보 (로컬 모드면 null)
 let userProfile = null;
 let saveTimer = null;
 const LOCAL_KEY = "masterdice_coins";
+const CH_KEY = "masterdice_challenge_best";
 
 /* ===== 주사위 로직 ===== */
 
@@ -208,18 +236,25 @@ function logEntry(text, cls) {
   el.log.prepend(div);
 }
 
-function flashCoins(up) {
-  el.coins.classList.remove("flash-up", "flash-down");
-  void el.coins.offsetWidth; // reflow
-  el.coins.classList.add(up ? "flash-up" : "flash-down");
-  setTimeout(() => el.coins.classList.remove("flash-up", "flash-down"), 600);
+function flashEl(elm, up) {
+  elm.classList.remove("flash-up", "flash-down");
+  void elm.offsetWidth; // reflow
+  elm.classList.add(up ? "flash-up" : "flash-down");
+  setTimeout(() => elm.classList.remove("flash-up", "flash-down"), 600);
 }
 
+// 점수/코인 변동 반영. 모드에 따라 대상이 다르다.
 function updateCoins(delta) {
+  if (mode === "challenge") {
+    challengeScore += delta;
+    el.chScore.textContent = challengeScore;
+    if (delta !== 0) flashEl(el.chScore, delta > 0);
+    return;
+  }
   coins += delta;
   el.coins.textContent = coins;
   refreshTier();
-  if (delta !== 0) flashCoins(delta > 0);
+  if (delta !== 0) flashEl(el.coins, delta > 0);
   persist();
 }
 
@@ -266,9 +301,10 @@ async function initBackend() {
   });
 
   if (!ok) {
-    // 로컬 모드: 로그인 비활성, 코인은 로컬스토리지에서 복원
+    // 로컬 모드: 로그인 비활성, 코인/챌린지 기록은 로컬스토리지에서 복원
     const saved = Number(localStorage.getItem(LOCAL_KEY));
     if (Number.isFinite(saved) && saved > 0) coins = saved;
+    await loadChallengeBest();
     el.coins.textContent = coins;
     refreshTier();
     el.loginBtn.textContent = "로컬 모드";
@@ -289,6 +325,7 @@ async function initBackend() {
       const data = await Backend.load(user.uid).catch(() => null);
       coins = data && Number.isFinite(data.coins) ? data.coins : 100;
       if (!data) persist(); // 신규 유저 문서 생성
+      await loadChallengeBest(); // 오늘의 챌린지 최고 기록
 
       el.loginBtn.classList.add("hidden");
       el.profile.classList.remove("hidden");
@@ -298,6 +335,8 @@ async function initBackend() {
     } else {
       userProfile = null;
       coins = 100;
+      challengeBest = 0;
+      el.chBest.textContent = "–";
       el.loginBtn.classList.remove("hidden");
       el.profile.classList.add("hidden");
       el.lbNote.textContent = "로그인하면 코인이 저장되고 리더보드에 등록됩니다.";
@@ -308,12 +347,13 @@ async function initBackend() {
   });
 }
 
-// 리더보드 갱신
+// 리더보드 갱신 (lbView에 따라 일반/챌린지)
 async function refreshLeaderboard() {
   if (!Backend.enabled) return;
+  const challenge = lbView === "challenge";
   let players;
   try {
-    players = await Backend.top(10);
+    players = challenge ? await Backend.topDaily(todayKey(), 10) : await Backend.top(10);
   } catch (e) {
     el.lbNote.textContent = "리더보드를 불러오지 못했습니다.";
     return;
@@ -321,7 +361,7 @@ async function refreshLeaderboard() {
   el.lbList.replaceChildren();
   players.forEach((p, i) => {
     const li = document.createElement("li");
-    li.className = "lb-row";
+    li.className = challenge ? "lb-row challenge" : "lb-row";
     if (userProfile && p.uid === userProfile.uid) li.classList.add("me");
 
     const rank = document.createElement("span");
@@ -336,20 +376,34 @@ async function refreshLeaderboard() {
     name.className = "lb-name";
     name.textContent = p.name || "익명";
 
-    const t = getTier(p.coins || 0);
-    const tier = document.createElement("span");
-    tier.className = "lb-tier";
-    tier.textContent = t.label;
-    tier.style.background = tierGradient(t.ko);
+    li.append(rank, img, name);
 
-    const coin = document.createElement("span");
-    coin.className = "lb-coins";
-    coin.textContent = "🪙 " + (p.coins || 0).toLocaleString();
+    if (challenge) {
+      const val = document.createElement("span");
+      val.className = "lb-coins";
+      val.textContent = "🏁 " + (p.score || 0).toLocaleString() + "점";
+      li.append(val);
+    } else {
+      const t = getTier(p.coins || 0);
+      const tier = document.createElement("span");
+      tier.className = "lb-tier";
+      tier.textContent = t.label;
+      tier.style.background = tierGradient(t.ko);
 
-    li.append(rank, img, name, tier, coin);
+      const coin = document.createElement("span");
+      coin.className = "lb-coins";
+      coin.textContent = "🪙 " + (p.coins || 0).toLocaleString();
+      li.append(tier, coin);
+    }
     el.lbList.appendChild(li);
   });
-  el.lbNote.textContent = players.length ? "" : "아직 등록된 플레이어가 없습니다.";
+  if (challenge) {
+    el.lbNote.textContent = players.length
+      ? "🔄 챌린지 순위는 매일 자정(KST)에 초기화됩니다."
+      : "오늘 챌린지 기록이 아직 없습니다. 매일 자정(KST) 리셋!";
+  } else {
+    el.lbNote.textContent = players.length ? "" : "아직 등록된 플레이어가 없습니다.";
+  }
 }
 
 /* ===== 게임 흐름 ===== */
@@ -479,6 +533,19 @@ function settle(pScore, dScore, bet) {
   el.status.textContent = `내 ${pScore} vs 딜러 ${dScore} — ${msg}`;
   logEntry(`내 ${pScore} / 딜러 ${dScore} · ${msg}`, cls);
 
+  if (mode === "challenge") {
+    if (challengeRound >= CHALLENGE_ROUNDS) {
+      endChallenge();
+    } else {
+      challengeRound++;
+      el.chRound.textContent = challengeRound;
+      el.nextRoundBtn.textContent = `▶ 다음 라운드 (${challengeRound}/${CHALLENGE_ROUNDS})`;
+      el.nextRoundBtn.classList.remove("hidden");
+    }
+    return;
+  }
+
+  el.nextRoundBtn.textContent = "▶ 다음 라운드";
   el.nextRoundBtn.classList.remove("hidden");
 
   if (coins <= 0) {
@@ -486,12 +553,140 @@ function settle(pScore, dScore, bet) {
   }
 }
 
-// 다음 라운드
+// 다음 라운드 (챌린지 종료 상태면 재도전)
 function nextRound() {
+  if (mode === "challenge" && challengeEnded) {
+    startChallenge();
+    return;
+  }
   el.nextRoundBtn.classList.add("hidden");
   el.rollFirstBtn.classList.remove("hidden");
   clearBoard();
-  el.status.textContent = "첫번째 주사위를 굴려 라운드를 시작하세요.";
+  el.status.textContent =
+    mode === "challenge"
+      ? `라운드 ${challengeRound}/${CHALLENGE_ROUNDS} — 첫번째 주사위를 굴리세요.`
+      : "첫번째 주사위를 굴려 라운드를 시작하세요.";
+}
+
+/* ===== 챌린지 모드 ===== */
+
+// 챌린지 시작(또는 재시작)
+function startChallenge() {
+  challengeScore = START_COINS;
+  challengeRound = 1;
+  challengeEnded = false;
+  el.chScore.textContent = challengeScore;
+  el.chRound.textContent = challengeRound;
+  el.chBest.textContent = challengeBest || "–";
+  clearBoard();
+  el.betPanel.classList.add("hidden");
+  el.rollRestBtn.classList.add("hidden");
+  el.nextRoundBtn.classList.add("hidden");
+  el.nextRoundBtn.textContent = "▶ 다음 라운드";
+  el.rollFirstBtn.classList.remove("hidden");
+  el.status.textContent =
+    "🏁 챌린지 시작! 100점으로 시작해 10라운드 안에 최고 점수에 도전하세요.";
+}
+
+// 챌린지 종료 → 오늘의 최고 기록 갱신
+function endChallenge() {
+  challengeEnded = true;
+  // 플레이 도중 날짜(KST)가 바뀌었으면 오늘 기록을 0으로 리셋
+  if (todayKey() !== challengeDate) {
+    challengeDate = todayKey();
+    challengeBest = 0;
+  }
+  const final = challengeScore;
+  const prevBest = challengeBest;
+  const isNew = final > prevBest;
+  if (isNew) {
+    challengeBest = final;
+    el.chBest.textContent = challengeBest;
+    saveChallengeBest();
+  }
+  el.status.textContent = isNew
+    ? `🏁 챌린지 종료! 최종 ${final}점 · 🎉 오늘 신기록!`
+    : `🏁 챌린지 종료! 최종 ${final}점 · 오늘 최고 ${prevBest}점`;
+  el.nextRoundBtn.textContent = "🏁 다시 도전";
+  el.nextRoundBtn.classList.remove("hidden");
+}
+
+// 오늘의 챌린지 최고 기록 불러오기
+async function loadChallengeBest() {
+  challengeDate = todayKey();
+  if (userProfile && Backend.enabled) {
+    const d = await Backend.loadDaily(userProfile.uid, challengeDate).catch(() => null);
+    challengeBest = d && Number.isFinite(d.score) ? d.score : 0;
+  } else if (!Backend.enabled) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CH_KEY) || "{}");
+      challengeBest = raw.date === challengeDate && Number.isFinite(raw.best) ? raw.best : 0;
+    } catch (_) {
+      challengeBest = 0;
+    }
+  } else {
+    challengeBest = 0; // 클라우드 모드인데 로그아웃 상태
+  }
+  el.chBest.textContent = challengeBest || "–";
+}
+
+// 오늘의 챌린지 최고 기록 저장 (매일 리셋되는 일일 리더보드)
+function saveChallengeBest() {
+  if (userProfile && Backend.enabled) {
+    Backend.saveDaily(userProfile.uid, challengeDate, {
+      score: challengeBest,
+      name: userProfile.name,
+      photo: userProfile.photo,
+      updatedAt: Date.now(),
+    })
+      .then(() => {
+        if (lbView === "challenge") refreshLeaderboard();
+      })
+      .catch((e) => console.warn("챌린지 저장 실패:", e));
+  } else if (!Backend.enabled) {
+    try {
+      localStorage.setItem(CH_KEY, JSON.stringify({ date: challengeDate, best: challengeBest }));
+    } catch (_) {}
+  }
+}
+
+// 모드 전환
+function switchMode(newMode) {
+  if (mode === newMode) return;
+  mode = newMode;
+  el.modeNormal.classList.toggle("active", newMode === "normal");
+  el.modeChallenge.classList.toggle("active", newMode === "challenge");
+
+  clearBoard();
+  el.betPanel.classList.add("hidden");
+  el.rollRestBtn.classList.add("hidden");
+  el.nextRoundBtn.classList.add("hidden");
+  el.rollFirstBtn.classList.remove("hidden");
+
+  if (newMode === "challenge") {
+    el.challengeHud.classList.remove("hidden");
+    el.coinBox.classList.add("hidden");
+    el.tierBadge.classList.add("hidden");
+    loadChallengeBest(); // 오늘 기록 최신화 (비동기, HUD 자동 갱신)
+    startChallenge();
+    setLbView("challenge");
+  } else {
+    el.challengeHud.classList.add("hidden");
+    el.coinBox.classList.remove("hidden");
+    el.tierBadge.classList.remove("hidden");
+    el.nextRoundBtn.textContent = "▶ 다음 라운드";
+    el.coins.textContent = coins;
+    refreshTier();
+    el.status.textContent = "첫번째 주사위를 굴려 라운드를 시작하세요.";
+    setLbView("normal");
+  }
+}
+
+// 리더보드 탭 전환
+function setLbView(view) {
+  lbView = view;
+  lbTabs.forEach((t) => t.classList.toggle("active", t.dataset.lb === view));
+  refreshLeaderboard();
 }
 
 /* ===== 이벤트 바인딩 ===== */
@@ -510,6 +705,13 @@ el.loginBtn.addEventListener("click", () => {
 });
 el.logoutBtn.addEventListener("click", () => Backend.signOut());
 el.lbRefresh.addEventListener("click", refreshLeaderboard);
+
+modeTabs.forEach((tab) =>
+  tab.addEventListener("click", () => switchMode(tab.dataset.mode))
+);
+lbTabs.forEach((tab) =>
+  tab.addEventListener("click", () => setLbView(tab.dataset.lb))
+);
 
 el.coins.textContent = coins;
 refreshTier();

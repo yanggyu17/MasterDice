@@ -115,6 +115,19 @@ body {
   cursor: pointer;
 }
 .lb-refresh:hover { filter: brightness(1.2); }
+.lb-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.lb-tab {
+  flex: 1;
+  background: var(--bg2);
+  color: var(--muted);
+  border: none;
+  font-weight: 700;
+  font-size: .8rem;
+  padding: 7px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lb-tab.active { background: var(--accent2); color: #fff; }
 .lb-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .lb-row {
   display: grid;
@@ -126,6 +139,7 @@ body {
   background: rgba(255,255,255,.03);
   font-size: .85rem;
 }
+.lb-row.challenge { grid-template-columns: 28px 26px 1fr auto; }
 .lb-row.me { background: rgba(108,139,255,.22); box-shadow: inset 0 0 0 1px var(--accent2); }
 .lb-rank { text-align: center; font-weight: 800; color: var(--muted); }
 .lb-avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--bg2); object-fit: cover; }
@@ -150,8 +164,49 @@ body {
 .coin-icon { font-size: 1.2rem; }
 .coin-label { color: var(--muted); font-size: .8rem; font-weight: 500; }
 #coins { transition: color .3s; }
-#coins.flash-up { color: var(--win); }
-#coins.flash-down { color: var(--lose); }
+.flash-up { color: var(--win) !important; }
+.flash-down { color: var(--lose) !important; }
+
+/* 모드 탭 */
+.mode-tabs {
+  display: flex;
+  gap: 8px;
+  background: var(--bg2);
+  padding: 5px;
+  border-radius: 12px;
+}
+.mode-tab {
+  flex: 1;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  font-weight: 800;
+  font-size: .95rem;
+  padding: 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.mode-tab.active {
+  background: linear-gradient(180deg, var(--accent2), #4d6bff);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(77,107,255,.35);
+}
+
+/* 챌린지 HUD */
+.challenge-hud {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--card), var(--bg2));
+  border: 1px solid rgba(255,204,77,.3);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+.ch-item { color: var(--muted); font-size: .85rem; }
+.ch-item b { color: var(--accent); font-size: 1.3rem; font-weight: 800; }
+.ch-sub { color: var(--muted); font-size: .8rem; }
 
 /* Board */
 .board { display: flex; flex-direction: column; gap: 10px; }
