@@ -406,6 +406,37 @@ async function refreshLeaderboard() {
   }
 }
 
+/* ===== 베팅 금액 (보유 코인/점수에 따라 10배씩 상승) ===== */
+
+// 보유 잔액에 따른 베팅 단위. 1000 이상마다 10배씩 커진다.
+//   ~999: 10 / 1000~: 100 / 10000~: 1000 / 100000~: 10000 ...
+function betUnit(balance) {
+  let unit = 10;
+  let threshold = 1000;
+  while (balance >= threshold) {
+    unit *= 10;
+    threshold *= 10;
+  }
+  return unit;
+}
+
+// 현재 모드의 잔액(일반=코인, 챌린지=점수)
+function activeBalance() {
+  return mode === "challenge" ? challengeScore : coins;
+}
+
+// 베팅 버튼 3개를 현재 잔액 기준으로 갱신 (단위, 단위×2, 단위×3)
+function updateBetOptions() {
+  const unit = betUnit(activeBalance());
+  const btns = document.querySelectorAll(".bet-btn:not(.skip)");
+  [1, 2, 3].forEach((m, i) => {
+    if (!btns[i]) return;
+    const amt = unit * m;
+    btns[i].dataset.bet = amt;
+    btns[i].textContent = amt.toLocaleString();
+  });
+}
+
 /* ===== 게임 흐름 ===== */
 
 // 1) 첫번째 주사위 굴리기 — 플레이어와 딜러의 첫 주사위를 함께 공개
@@ -434,6 +465,7 @@ async function rollFirst() {
 
   el.rollFirstBtn.classList.add("hidden");
   el.rollFirstBtn.disabled = false;
+  updateBetOptions();
   el.betPanel.classList.remove("hidden");
 
   const p0 = round.player[0];
